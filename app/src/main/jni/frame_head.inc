@@ -77,6 +77,15 @@ frame_start:
     tbnz    w0, #31, frame_clone_failed
     cbnz    w0, frame_return
 
+/* ── 子进程从这里继续，紧接 worker 代码 ───────────────────────────
+ *
+ * 注意顺序：这段清理代码必须放在子进程路径【之外】。之前把它写在
+ * frame_return 和 frame_fork_done 之间，结果子进程（w0 == 0）会
+ * 直接穿过它执行 unlinkat，把自己刚建的互斥文件删掉，然后 b 到
+ * frame_return 一走了之 —— worker 从来没跑过，看起来就是"hook 装了
+ * 但永不触发"。 */
+    b       frame_fork_done
+
 /* ── clone 失败：清掉互斥标记，恢复现场并返回 ─────────────────────
  * unlinkat(AT_FDCWD, frame_mutex_file, 0) 之后走正常返回路径，
  * 这样同一个 boot 里后续的 hook 还能再试一次。 */
@@ -88,5 +97,4 @@ frame_clone_failed:
     svc     0
     b       frame_return
 
-/* ── 子进程从这里继续，紧接 worker 代码 ─────────────────────────── */
 frame_fork_done:

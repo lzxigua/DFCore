@@ -38,6 +38,10 @@ struct df_target {
     const char *sym;
 };
 
+/* 顺序：libc++ 优先，libbase 兜底。
+ *
+ * libc++ 的 sentry 构造在 init 回收孤儿进程时会走到，实测可靠；
+ * libbase 的 LogMessage 析构同样是 init 日志路径的一部分，作为备选。 */
 static const struct df_target g_targets[] = {
     { "/system/lib64/libc++.so",
       "_ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEE6sentryC1ERS3_" },
