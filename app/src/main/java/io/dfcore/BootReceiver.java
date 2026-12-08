@@ -1,4 +1,4 @@
-package df.root;
+package io.dfcore;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -9,7 +9,7 @@ import android.util.Log;
 import java.io.File;
 
 public class BootReceiver extends BroadcastReceiver implements IReporter {
-    private static final String TAG = "dfroot";
+    private static final String TAG = "dfcore";
 
     @Override
     public void report(String msg) {
@@ -18,14 +18,14 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (new File("/dev/df").exists()) {
+        if (new File("/dev/.dfr").exists()) {
             Log.i(TAG, "boot: already hooked, skipping");
             return;
         }
         Log.i(TAG, "boot: " + intent.getAction());
         final Context deCtx = context.createDeviceProtectedStorageContext();
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
-        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dfroot:boot");
+        PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dfcore:boot");
         wl.acquire();
         new Thread(() -> {
             try {
@@ -36,6 +36,6 @@ public class BootReceiver extends BroadcastReceiver implements IReporter {
             } finally {
                 wl.release();
             }
-        }, "dfroot-boot").start();
+        }, "dfcore-boot").start();
     }
 }

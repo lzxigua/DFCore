@@ -1,1 +1,1 @@
--keep class df.root.IReporter { *; }
+-keep class io.dfcore.IReporter { *; }

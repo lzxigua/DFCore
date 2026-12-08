@@ -1,4 +1,4 @@
-package df.root;
+package io.dfcore;
 
 import android.app.Activity;
 import android.os.Bundle;

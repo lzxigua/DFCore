@@ -9,7 +9,7 @@ val signingPropsFile = rootProject.file("signing.properties")
 if (signingPropsFile.exists()) signingProps.load(signingPropsFile.inputStream())
 
 android {
-    namespace = "df.root"
+    namespace = "io.dfcore"
     compileSdk = 37
 
     buildFeatures {
@@ -17,11 +17,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "df.root"
-        minSdk = 32
+        applicationId = "io.dfcore"
+        minSdk = 29
         targetSdk = 37
-        versionCode = 407
-        versionName = "4.7"
+        versionCode = 1
+        versionName = "0.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -29,11 +29,16 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file(signingProps.getProperty("KEYSTORE_FILE"))
-            storePassword = signingProps.getProperty("KEYSTORE_PASSWORD")
-            keyAlias = signingProps.getProperty("KEY_ALIAS")
-            keyPassword = signingProps.getProperty("KEY_PASSWORD")
+        // 只有在 signing.properties 存在时才建 release 签名配置。
+        // 否则 file(null) 会在 Gradle 配置阶段就抛异常，连 assembleDebug
+        // 都跑不起来 —— 没有密钥的机器（包括 CI）会整个卡死在这里。
+        if (signingPropsFile.exists()) {
+            create("release") {
+                storeFile = file(signingProps.getProperty("KEYSTORE_FILE"))
+                storePassword = signingProps.getProperty("KEYSTORE_PASSWORD")
+                keyAlias = signingProps.getProperty("KEY_ALIAS")
+                keyPassword = signingProps.getProperty("KEY_PASSWORD")
+            }
         }
     }
 
@@ -43,7 +48,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            signingConfig = signingConfigs.getByName("release")
+            // 没有 keystore 时退回 debug 签名，保证无密钥环境也能出包。
+            signingConfig = if (signingPropsFile.exists())
+                signingConfigs.getByName("release")
+            else
+                signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -75,7 +84,7 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            output.outputFileName.set(output.versionName.map { vn -> "DFRoot_${vn}.apk" })
+            output.outputFileName.set(output.versionName.map { vn -> "DFCore_${vn}.apk" })
         }
     }
 }

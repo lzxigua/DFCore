@@ -1,109 +1,67 @@
-name: Build
+name: Build DFCore
+
+# DFCore = 通用页缓存注入器 + 载荷。
+# 需要 APK（IpSecManager 只在 Java 层可用），但不需要 LKM：
+# 本项目只注入用户态载荷（relay / setprop）。
 
 on:
   push:
-    branches: [master, main]
-    tags: ['v*']
+    branches: [ master ]
   pull_request:
-    branches: [master, main]
+    branches: [ master ]
   workflow_dispatch:
 
 jobs:
-  build-lkms:
-    name: LKMs / ${{ matrix.kmi }}
+  build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        kmi:
-          - android12-5.10
-          - android13-5.10
-          - android13-5.15
-          - android14-5.15
-          - android14-6.1
-          - android15-6.6
-          - android16-6.12
-          - android17-6.18
-    container:
-      image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828
-      options: --privileged
+    env:
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE != '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
-      - name: Build dfroot.ko
-        run: |
-          cd lkm
-          make -j$(nproc)
-          llvm-objcopy --strip-unneeded \
-            -R .comment -R .note.gnu.build-id -R .note.gnu.property \
-            -R .note.Linux -R .note.GNU-stack \
-            -R .BTF -R .BTF.base -R .llvm_addrsig \
-            -R .hyp.text -R .hyp.bss -R .hyp.rodata -R .hyp.event_ids \
-            -R .hyp.patchable_function_entries -R .hyp.data dfroot.ko
-          mkdir -p $GITHUB_WORKSPACE/out
-          cp dfroot.ko $GITHUB_WORKSPACE/out/dfroot-${{ matrix.kmi }}.ko
-          make clean
-
-      - name: Upload dfroot.ko
-        uses: actions/upload-artifact@v7
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
         with:
-          name: df-lkm-${{ matrix.kmi }}
-          path: out/dfroot-${{ matrix.kmi }}.ko
+          ndk-version: r27c
 
-  build-dfroot:
-    needs: build-lkms
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
 
-      - name: Validate signing config
-        if: github.event_name != 'pull_request'
-        run: |
-          if [ "${{ secrets.KEYSTORE }}" = "" ]; then
-            echo "::error::Signing secrets not configured. KEYSTORE secret is required for release builds."
-            exit 1
-          fi
+      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Create signing.properties
-        if: github.event_name != 'pull_request'
+      # 签名可选：有 secrets 就出 release，没有就出 debug。
+      - name: Prepare signing
+        if: env.HAS_KEYSTORE == 'true'
         run: |
           echo KEYSTORE_FILE=../keystore.jks > signing.properties
           echo KEYSTORE_PASSWORD=${{ secrets.KEYSTORE_PASSWORD }} >> signing.properties
           echo KEY_ALIAS=${{ secrets.KEY_ALIAS }} >> signing.properties
           echo KEY_PASSWORD=${{ secrets.KEY_PASSWORD }} >> signing.properties
-          echo ${{ secrets.KEYSTORE }} | base64 --decode > keystore.jks
+          echo "${{ secrets.KEYSTORE }}" | base64 --decode > keystore.jks
 
-      - name: Download DF LKMs
-        uses: actions/download-artifact@v7
-        with:
-          pattern: df-lkm-*
-          merge-multiple: true
-          path: app/src/main/jni/ko/
+      - name: Fix permissions
+        run: chmod +x gradlew
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - uses: gradle/actions/setup-gradle@v6
-
-      - name: Build DFRoot APK
+      - name: Build APK
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            ./gradlew :app:assembleDebug
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            ./gradlew :app:assembleRelease --stacktrace
           else
-            ./gradlew :app:assembleRelease
+            ./gradlew :app:assembleDebug --stacktrace
           fi
 
-      - name: Upload DFRoot APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: DFRoot
-          path: |
-            app/build/outputs/apk/release/DFRoot_*.apk
-            app/build/outputs/apk/debug/DFRoot_*.apk
+      - name: Show packaged natives
+        run: |
+          APK=$(ls app/build/outputs/apk/*/*.apk | head -1)
+          echo "APK: $APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/' || true
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          files: app/build/outputs/apk/release/DFRoot_*.apk
+          name: DFCore-apk
+          path: app/build/outputs/apk/*/*.apk
+          if-no-files-found: error

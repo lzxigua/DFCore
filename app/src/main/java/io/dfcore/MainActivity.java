@@ -1,4 +1,4 @@
-package df.root;
+package io.dfcore;
 
 import android.app.Activity;
 import android.content.Context;
@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity implements IReporter {
 
-    private static final String TAG = "dfroot";
+    private static final String TAG = "dfcore";
 
     private Button btnRun;
     private ScrollView outputScroll;
@@ -131,16 +131,17 @@ public class MainActivity extends Activity implements IReporter {
     }
 
     private void updateRunButton() {
-        btnRun.setEnabled(mValidSuManagerPos >= 1 && !new File("/dev/df").exists());
+        // DFCore 不需要 SU 管理器：载荷只负责起 relay。
+        btnRun.setEnabled(!new File("/dev/.dfr").exists());
     }
 
     private void runExploit() {
         try {
             int rc = ExploitRunner.run(mDeCtx, this);
-            String msg = rc == 0 ? "DFRoot: SUCCESS"
-                       : rc == 1 ? "DFRoot: Error - ksud nonzero exit"
-                       : rc == 2 ? "DFRoot: Error - check logcat & dmesg"
-                       : "DFRoot: Error - failed to patch files";
+            String msg = rc == 0 ? "DFCore: relay ACTIVE"
+                       : rc == 1 ? "DFCore: Error - payload did not activate"
+                       : rc == 2 ? "DFCore: Error - device/env unsupported"
+                       : "DFCore: Error - injection failed";
             mMain.post(() -> Toast.makeText(this, msg, Toast.LENGTH_LONG).show());
         } catch (Exception e) {
             Log.e(TAG, "exploit exception", e);

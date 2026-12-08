@@ -50,7 +50,7 @@ static int find_code_cave(int fd, uint64_t exec_off, uint64_t exec_filesz,
     return 1;
 }
 
-int find_hook_target(const char *libcxx, const char *symname,
+int dfcore_find_hook_target(const char *libcxx, const char *symname,
                      uint64_t *hook_target, uint64_t *payload_target,
                      uint32_t *first_instruction, size_t shellcode_size) {
     *hook_target = 0;

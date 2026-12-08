@@ -91,4 +91,4 @@ make
 
 - Original PoC and various code: https://github.com/lsposed/lspromise
 - SELinux Permissive kernel modules and various code: https://github.com/polygraphene/DFReroot
-- Unprivileged XFRM socket method: https://github.com/combeng6th/DirtyInit
+- Unprivileged XFRM socket method, and the relay-over-abstract-socket idea: https://github.com/combeng6th/DirtyInit
